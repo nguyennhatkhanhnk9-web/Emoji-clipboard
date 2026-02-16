@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Emoji Clipboard</title>
+<style>
+body{
+  background:#1e1f22;
+  color:white;
+  font-family:sans-serif;
+  margin:0;
+  padding:20px;
+}
+h1{margin-top:0;}
+.toolbar{
+  margin-bottom:15px;
+}
+button{
+  padding:8px 12px;
+  margin-right:8px;
+  background:#5865f2;
+  border:none;
+  color:white;
+  border-radius:6px;
+  cursor:pointer;
+}
+button:hover{opacity:.8}
+.grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,80px);
+  gap:10px;
+}
+.item{
+  background:#2b2d31;
+  border-radius:8px;
+  padding:8px;
+  text-align:center;
+  cursor:pointer;
+  position:relative;
+}
+.item img{
+  max-width:64px;
+  max-height:64px;
+}
+.selected{
+  outline:3px solid #5865f2;
+}
+</style>
+</head>
+<body>
+
+<h1>Emoji Clipboard</h1>
+
+<div class="toolbar">
+  <input type="file" id="fileInput" multiple accept="image/*,.zip">
+  <button onclick="copySelected()">Copy Selected</button>
+  <button onclick="clearAll()">Clear All</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<script>
+let emojis = [];
+let selected = new Set();
+
+const grid = document.getElementById("grid");
+const fileInput = document.getElementById("fileInput");
+
+fileInput.addEventListener("change", handleFiles);
+
+function handleFiles(e){
+  const files = e.target.files;
+  for(let file of files){
+    if(file.type.startsWith("image/")){
+      const reader = new FileReader();
+      reader.onload = function(ev){
+        addEmoji(ev.target.result);
+      }
+      reader.readAsDataURL(file);
+    }
+    else if(file.name.endsWith(".zip")){
+      loadZip(file);
+    }
+  }
+}
+
+function loadZip(file){
+  JSZip.loadAsync(file).then(zip=>{
+    zip.forEach((relativePath, zipEntry)=>{
+      if(/\.(png|webp|gif|jpg|jpeg)$/i.test(zipEntry.name)){
+        zipEntry.async("base64").then(data=>{
+          addEmoji("data:image/png;base64,"+data);
+        });
+      }
+    });
+  });
+}
+
+function addEmoji(src){
+  emojis.push(src);
+  render();
+}
+
+function render(){
+  grid.innerHTML="";
+  emojis.forEach((src,index)=>{
+    const div=document.createElement("div");
+    div.className="item";
+    if(selected.has(index)) div.classList.add("selected");
+
+    div.onclick=()=>{
+      if(event.shiftKey){
+        toggleSelect(index);
+      }else{
+        copyOne(src);
+      }
+    };
+
+    const img=document.createElement("img");
+    img.src=src;
+
+    div.appendChild(img);
+    grid.appendChild(div);
+  });
+}
+
+function copyOne(src){
+  navigator.clipboard.writeText(src);
+}
+
+function toggleSelect(i){
+  if(selected.has(i)) selected.delete(i);
+  else selected.add(i);
+  render();
+}
+
+function copySelected(){
+  let text="";
+  selected.forEach(i=>{
+    text+=emojis[i]+"\n";
+  });
+  navigator.clipboard.writeText(text);
+}
+
+function clearAll(){
+  emojis=[];
+  selected.clear();
+  render();
+}
+</script>
+
+</body>
+</html>
